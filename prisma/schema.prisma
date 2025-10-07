@@ -1,0 +1,126 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                    Int            @id @default(autoincrement())
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+  email                 String         @unique
+  username              String         @unique
+  password              String
+  mobile                String?        @unique
+  mobileConfirmed       Boolean        @default(false)
+  emailOtp              String?
+  emailConfirmed        Boolean        @default(false)
+  esign                 String?
+  profileImg            String?
+  fullName              String?
+  dateOfBirth           DateTime?
+  country               String?
+  paypalAcc             PaypalAcc?
+  janjikuAccNo          String?        @unique
+  documentVerified      Boolean        @default(false)
+  verificationComplete  Boolean        @default(false)
+  borrowedLoans         Loan[]         @relation("borrower")
+  lendedLoans           Loan[]         @relation("lender")
+  receivedNotifications Notification[] @relation("received")
+  sentNotifications     Notification[] @relation("sent")
+  passwordReset         PasswordReset?
+  role                  Role           @default(USER)
+  firebaseToken         String?
+}
+
+model PaypalAcc {
+  id        Int      @id @default(autoincrement())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  email     String   @unique
+  payer_id  String   @unique
+  user      User     @relation(fields: [userId], references: [id])
+  userId    Int      @unique
+}
+
+model Loan {
+  id             Int            @id @default(autoincrement())
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  lender         User           @relation(name: "lender", fields: [lenderId], references: [id])
+  lenderId       Int
+  borrower       User           @relation(name: "borrower", fields: [borrowerId], references: [id])
+  borrowerId     Int
+  amount         String
+  interest       String
+  period         String
+  dateFrom       DateTime
+  dateTo         DateTime
+  lenderEsign    String?
+  borrowerEsign  String?
+  monthlyPayment String
+  interestPaid   String
+  accepted       Boolean        @default(false)
+  status         LoanStatus     @default(inActive)
+  notifications  Notification[]
+}
+
+model PasswordReset {
+  id         Int      @id @default(autoincrement())
+  code       String   @unique
+  userId     Int      @unique
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  validUntil DateTime @default(dbgenerated("(timezone('utc'::text, now()) + '10 minutes'::interval)")) @db.Timestamp(6)
+
+  @@map("password-reset")
+}
+
+model Notification {
+  id         Int      @id @default(autoincrement())
+  receiverId Int
+  receiver   User     @relation(name: "received", fields: [receiverId], references: [id])
+  senderId   Int
+  sender     User     @relation(name: "sent", fields: [senderId], references: [id])
+  loanId     Int?
+  loan       Loan?    @relation(fields: [loanId], references: [id])
+  title      String
+  body       String
+  isSuccess  Boolean  @default(true)
+  type       Type     @default(general)
+  read       Boolean  @default(false)
+  trash      Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model Messages {
+  id         Int      @id @default(autoincrement())
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  receiverId Int
+  senderId   Int
+  text       String
+  isDelete   Boolean  @default(false)
+}
+
+enum LoanStatus {
+  inActive
+  Active
+  Complete
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum Type {
+  loan
+  general
+}
